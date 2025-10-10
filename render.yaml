@@ -3,7 +3,7 @@ services:
     name: da-vault-bot
     env: python
     plan: free
-    buildCommand: pip install -r requirements.txt && chmod +x start.sh
+    buildCommand: pip install -r requirements.txt
     startCommand: python cloud_simple.py
     envVars:
       - key: API_ID
@@ -17,7 +17,3 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     region: oregon
-    disk:
-      name: downloads
-      mountPath: /opt/render/project/downloads
-      sizeGB: 1
