@@ -1,12 +1,9 @@
-[10-Oct-25 08:22:10 PM - INFO] - <module>() - Line 852: __main__ - 🔐 Da Vault Bot Starting...
-[10-Oct-25 08:22:10 PM - INFO] - <module>() - Line 853: __main__ - Bot Started!
-[10-Oct-25 08:22:14 PM - INFO] - <module>() - Line 858: __main__ - User client started successfully
-[10-Oct-25 08:23:11 PM - INFO] - handle_download() - Line 159: __main__ - Downloading media from URL: https://t.me/c/1145154846/7372
-[10-Oct-25 08:24:06 PM - INFO] - handle_download() - Line 240: __main__ - Downloaded media: C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\downloads\81\sZFRzJF6NamBfwKc.mp4
-[10-Oct-25 08:24:06 PM - INFO] - send_media() - Line 141: helpers.utils - Uploading media: C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\downloads\81\sZFRzJF6NamBfwKc.mp4 (video)
-[10-Oct-25 08:24:48 PM - INFO] - cleanup_download() - Line 23: helpers.files - Cleaning Download: C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\downloads\81\sZFRzJF6NamBfwKc.mp4
-[10-Oct-25 08:25:21 PM - INFO] - signal_handler() - Line 76: root - Stop signal received (SIGINT). Exiting...
-[10-Oct-25 08:25:21 PM - INFO] - graceful_shutdown() - Line 816: __main__ - Shutting down gracefully...
-[10-Oct-25 08:25:21 PM - ERROR] - graceful_shutdown() - Line 835: __main__ - Error during shutdown: Task <Task pending name='Task-5672' coro=<graceful_shutdown() running at C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\main.py:827> cb=[_run_until_complete_cb() at C:\Users\Current\AppData\Local\Programs\Python\Python311\Lib\asyncio\base_events.py:180]> got Future <Task pending name='Task-39' coro=<Dispatcher.handler_worker() running at C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\venv\Lib\site-packages\pyrogram\dispatcher.py:340> wait_for=<Future finished result=None>> attached to a different loop
-[10-Oct-25 08:25:21 PM - INFO] - graceful_shutdown() - Line 837: __main__ - Shutdown complete
-[10-Oct-25 08:25:21 PM - INFO] - <module>() - Line 882: __main__ - Bot Stopped
+[10-Oct-25 09:37:38 PM - INFO] - main() - Line 873: main - 🔐 Da Vault Bot Starting...
+[10-Oct-25 09:37:38 PM - INFO] - main() - Line 874: main - Bot Started!
+[10-Oct-25 09:37:38 PM - INFO] - start_web_server() - Line 87: main - Health check server started on port 8000
+[10-Oct-25 09:37:47 PM - INFO] - main() - Line 882: main - User client started successfully
+[10-Oct-25 09:37:49 PM - INFO] - main() - Line 891: main - Bot client started successfully
+[10-Oct-25 09:38:48 PM - INFO] - graceful_shutdown() - Line 842: main - Shutting down gracefully...
+[10-Oct-25 09:38:48 PM - ERROR] - graceful_shutdown() - Line 861: main - Error during shutdown: Task <Task cancelling name='Task-9' coro=<main() running at C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\main.py:908> cb=[gather.<locals>._done_callback() at C:\Users\Current\AppData\Local\Programs\Python\Python311\Lib\asyncio\tasks.py:754]> got Future <Task pending name='Task-41' coro=<Dispatcher.handler_worker() running at C:\Users\Current\Documents\Projects\Da Vault\RestrictedContentDL\venv\Lib\site-packages\pyrogram\dispatcher.py:338>> attached to a different loop
+[10-Oct-25 09:38:48 PM - INFO] - graceful_shutdown() - Line 863: main - Shutdown complete
+[10-Oct-25 09:38:48 PM - INFO] - main() - Line 911: main - Bot Stopped
