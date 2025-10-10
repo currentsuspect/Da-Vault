@@ -6,7 +6,10 @@ import os
 import shutil
 import psutil
 import asyncio
+import signal
+import sys
 from time import time
+from aiohttp import web
 
 from pyleaves import Leaves
 from pyrogram.enums import ParseMode
@@ -59,6 +62,29 @@ def track_task(coro):
         RUNNING_TASKS.discard(task)
     task.add_done_callback(_remove)
     return task
+
+# Health check endpoint for cloud deployment
+async def health_check(request):
+    """Health check endpoint for cloud platforms"""
+    return web.json_response({
+        "status": "healthy",
+        "bot_running": bot.is_connected if 'bot' in globals() else False,
+        "user_running": user.is_connected if 'user' in globals() else False,
+        "uptime": get_readable_time(time() - PyroConf.BOT_START_TIME),
+        "active_tasks": len([t for t in RUNNING_TASKS if not t.done()])
+    })
+
+async def start_web_server():
+    """Start web server for health checks"""
+    app = web.Application()
+    app.router.add_get('/health', health_check)
+    app.router.add_get('/', health_check)
+    
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '0.0.0.0', 8000)
+    await site.start()
+    LOGGER(__name__).info("Health check server started on port 8000")
 
 
 @bot.on_message(filters.command("start") & filters.private)
@@ -841,20 +867,18 @@ def signal_handler(signum, frame):
     LOGGER(__name__).info(f"Received signal {signum}, initiating shutdown...")
     asyncio.create_task(graceful_shutdown())
 
-if __name__ == "__main__":
-    import signal
-    
-    # Set up signal handlers for graceful shutdown
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
-    
+async def main():
+    """Main async function for cloud deployment"""
     try:
         LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
         LOGGER(__name__).info("Bot Started!")
         
+        # Start health check server
+        await start_web_server()
+        
         # Start user client first
         try:
-            user.start()
+            await user.start()
             LOGGER(__name__).info("User client started successfully")
         except Exception as e:
             LOGGER(__name__).error(f"Failed to start user client: {e}")
@@ -863,7 +887,12 @@ if __name__ == "__main__":
         
         # Start bot
         try:
-            bot.run()
+            await bot.start()
+            LOGGER(__name__).info("Bot client started successfully")
+            
+            # Keep running
+            await asyncio.Event().wait()
+            
         except Exception as e:
             LOGGER(__name__).error(f"Bot runtime error: {e}")
             raise
@@ -876,7 +905,57 @@ if __name__ == "__main__":
     finally:
         # Ensure graceful shutdown
         try:
-            asyncio.run(graceful_shutdown())
+            await graceful_shutdown()
         except Exception as e:
             LOGGER(__name__).error(f"Error in final cleanup: {e}")
         LOGGER(__name__).info("Bot Stopped")
+
+if __name__ == "__main__":
+    import signal
+    
+    # Set up signal handlers for graceful shutdown
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+    
+    # Check if running in cloud environment
+    if os.getenv('RAILWAY_ENVIRONMENT') or os.getenv('RENDER') or os.getenv('REPLIT_DB_URL'):
+        # Cloud deployment - use async main
+        try:
+            asyncio.run(main())
+        except Exception as e:
+            LOGGER(__name__).error(f"Cloud deployment error: {e}")
+            sys.exit(1)
+    else:
+        # Local deployment - use original sync method
+        try:
+            LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
+            LOGGER(__name__).info("Bot Started!")
+            
+            # Start user client first
+            try:
+                user.start()
+                LOGGER(__name__).info("User client started successfully")
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to start user client: {e}")
+                LOGGER(__name__).error("Please check your SESSION_STRING in config.env")
+                sys.exit(1)
+            
+            # Start bot
+            try:
+                bot.run()
+            except Exception as e:
+                LOGGER(__name__).error(f"Bot runtime error: {e}")
+                raise
+                
+        except KeyboardInterrupt:
+            LOGGER(__name__).info("Received keyboard interrupt")
+        except Exception as err:
+            LOGGER(__name__).error(f"Critical error: {err}")
+            LOGGER(__name__).error("Bot stopped due to error")
+        finally:
+            # Ensure graceful shutdown
+            try:
+                asyncio.run(graceful_shutdown())
+            except Exception as e:
+                LOGGER(__name__).error(f"Error in final cleanup: {e}")
+            LOGGER(__name__).info("Bot Stopped")

@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  da-vault-bot:
+    build: .
+    container_name: da-vault-bot
+    restart: unless-stopped
+    environment:
+      - API_ID=${API_ID}
+      - API_HASH=${API_HASH}
+      - BOT_TOKEN=${BOT_TOKEN}
+      - SESSION_STRING=${SESSION_STRING}
+    volumes:
+      - ./downloads:/app/downloads
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
