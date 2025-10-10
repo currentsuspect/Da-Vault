@@ -362,6 +362,7 @@ async def handle_batch_download(bot: Client, message: Message, post_url: str, pr
             try:
                 media_group_messages = await chat_message.get_media_group()
                 valid_media = []
+                group_caption = parsed_caption or parsed_text or ""
                 
                 for msg in media_group_messages:
                     if msg.photo or msg.video or msg.document or msg.audio:
@@ -372,7 +373,11 @@ async def handle_batch_download(bot: Client, message: Message, post_url: str, pr
                         })
                 
                 if valid_media:
-                    return {'type': 'media_group', 'items': valid_media}, None
+                    return {
+                        'type': 'media_group', 
+                        'items': valid_media,
+                        'group_caption': group_caption
+                    }, None
                 else:
                     return None, "No valid media in group"
             except Exception as e:
@@ -543,7 +548,7 @@ async def download_range(bot: Client, message: Message):
                 cleanup_download(temp_file)
 
 async def send_batch_media(bot: Client, message: Message, collected_media: list):
-    """Send collected media in batches"""
+    """Send collected media in batches with proper organization"""
     try:
         # Group media by type for efficient sending
         media_groups = []
@@ -558,17 +563,27 @@ async def send_batch_media(bot: Client, message: Message, collected_media: list)
             elif item['type'] == 'text':
                 text_messages.append(item)
         
+        LOGGER(__name__).info(f"Sending batch: {len(text_messages)} text, {len(media_groups)} groups, {len(single_media)} single media")
+        
         # Send text messages first
         for text_item in text_messages:
             try:
                 await message.reply(text_item['content'])
+                await asyncio.sleep(0.5)  # Small delay between messages
             except Exception as e:
                 LOGGER(__name__).error(f"Failed to send text: {e}")
         
         # Send media groups
         for group_item in media_groups:
             try:
-                await processMediaGroup(group_item['items'][0]['message'], bot, message)
+                # Send group caption first if it exists
+                if group_item.get('group_caption'):
+                    await message.reply(f"📸 **Media Group:**\n{group_item['group_caption']}")
+                    await asyncio.sleep(0.5)
+                
+                # Process the media group
+                await process_batch_media_group(bot, message, group_item)
+                await asyncio.sleep(1)  # Delay between groups
             except Exception as e:
                 LOGGER(__name__).error(f"Failed to send media group: {e}")
         
@@ -584,12 +599,109 @@ async def send_batch_media(bot: Client, message: Message, collected_media: list)
                     None,  # No progress message for batch
                     time()
                 )
+                await asyncio.sleep(0.5)  # Small delay between media
             except Exception as e:
                 LOGGER(__name__).error(f"Failed to send single media: {e}")
                 
     except Exception as e:
         LOGGER(__name__).error(f"Error sending batch media: {e}")
         await message.reply("**❌ Error sending some media items.**")
+
+async def process_batch_media_group(bot: Client, message: Message, group_item: dict):
+    """Process a media group for batch sending"""
+    try:
+        from pyrogram.types import (
+            InputMediaPhoto,
+            InputMediaVideo,
+            InputMediaDocument,
+            InputMediaAudio,
+        )
+        
+        valid_media = []
+        temp_paths = []
+        
+        # Download all media in the group
+        for item in group_item['items']:
+            msg = item['message']
+            if msg.photo or msg.video or msg.document or msg.audio:
+                try:
+                    filename = get_file_name(msg.id, msg)
+                    download_path = get_download_path(message.id, filename)
+                    
+                    media_path = await msg.download(file_name=download_path)
+                    temp_paths.append(media_path)
+                    
+                    # Create appropriate InputMedia
+                    if msg.photo:
+                        valid_media.append(InputMediaPhoto(
+                            media=media_path,
+                            caption=item['caption']
+                        ))
+                    elif msg.video:
+                        valid_media.append(InputMediaVideo(
+                            media=media_path,
+                            caption=item['caption']
+                        ))
+                    elif msg.document:
+                        valid_media.append(InputMediaDocument(
+                            media=media_path,
+                            caption=item['caption']
+                        ))
+                    elif msg.audio:
+                        valid_media.append(InputMediaAudio(
+                            media=media_path,
+                            caption=item['caption']
+                        ))
+                        
+                except Exception as e:
+                    LOGGER(__name__).error(f"Failed to download media group item: {e}")
+                    continue
+        
+        # Send the media group
+        if valid_media:
+            try:
+                await bot.send_media_group(chat_id=message.chat.id, media=valid_media)
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to send media group, trying individual uploads: {e}")
+                # Fallback to individual uploads
+                for media in valid_media:
+                    try:
+                        if isinstance(media, InputMediaPhoto):
+                            await bot.send_photo(
+                                chat_id=message.chat.id,
+                                photo=media.media,
+                                caption=media.caption,
+                            )
+                        elif isinstance(media, InputMediaVideo):
+                            await bot.send_video(
+                                chat_id=message.chat.id,
+                                video=media.media,
+                                caption=media.caption,
+                            )
+                        elif isinstance(media, InputMediaDocument):
+                            await bot.send_document(
+                                chat_id=message.chat.id,
+                                document=media.media,
+                                caption=media.caption,
+                            )
+                        elif isinstance(media, InputMediaAudio):
+                            await bot.send_audio(
+                                chat_id=message.chat.id,
+                                audio=media.media,
+                                caption=media.caption,
+                            )
+                    except Exception as individual_e:
+                        LOGGER(__name__).error(f"Failed to send individual media: {individual_e}")
+        
+        # Cleanup temp files
+        for temp_path in temp_paths:
+            cleanup_download(temp_path)
+            
+    except Exception as e:
+        LOGGER(__name__).error(f"Error processing media group: {e}")
+        # Cleanup on error
+        for temp_path in temp_paths:
+            cleanup_download(temp_path)
 
 
 @bot.on_message(filters.private & ~filters.command(["start", "help", "dl", "stats", "logs", "killall"]))
