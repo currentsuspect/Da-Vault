@@ -296,6 +296,140 @@ async def download_media(bot: Client, message: Message):
     await track_task(handle_download(bot, message, post_url))
 
 
+async def handle_batch_download(bot: Client, message: Message, post_url: str, progress_callback=None):
+    """Handle single download for batch processing - returns media info instead of sending"""
+    try:
+        # Validate URL format
+        if not post_url.startswith("https://t.me/"):
+            return None, f"Invalid URL format: {post_url}"
+        
+        # Cut off URL at '?' if present
+        if "?" in post_url:
+            post_url = post_url.split("?", 1)[0]
+
+        # Parse URL and get message
+        try:
+            chat_id, message_id = getChatMsgID(post_url)
+        except ValueError as e:
+            return None, f"Invalid post URL: {str(e)}"
+
+        # Check if user client is available
+        if not user.is_connected:
+            return None, "User session not connected"
+
+        # Get the message
+        try:
+            chat_message = await user.get_messages(chat_id=chat_id, message_ids=message_id)
+        except Exception as e:
+            return None, f"Could not access message: {e}"
+
+        if not chat_message:
+            return None, "Message not found or deleted"
+
+        # Check file size limits
+        if chat_message.document or chat_message.video or chat_message.audio:
+            try:
+                file_size = (
+                    chat_message.document.file_size
+                    if chat_message.document
+                    else chat_message.video.file_size
+                    if chat_message.video
+                    else chat_message.audio.file_size
+                )
+
+                if not await fileSizeLimit(
+                    file_size, message, "download", user.me.is_premium
+                ):
+                    return None, "File size exceeds limit"
+            except Exception as e:
+                LOGGER(__name__).warning(f"Could not check file size: {e}")
+
+        # Parse text content
+        try:
+            parsed_caption = await get_parsed_msg(
+                chat_message.caption or "", chat_message.caption_entities
+            )
+            parsed_text = await get_parsed_msg(
+                chat_message.text or "", chat_message.entities
+            )
+        except Exception as e:
+            LOGGER(__name__).warning(f"Could not parse text content: {e}")
+            parsed_caption = chat_message.caption or ""
+            parsed_text = chat_message.text or ""
+
+        # Handle media groups
+        if chat_message.media_group_id:
+            try:
+                media_group_messages = await chat_message.get_media_group()
+                valid_media = []
+                
+                for msg in media_group_messages:
+                    if msg.photo or msg.video or msg.document or msg.audio:
+                        valid_media.append({
+                            'type': 'media_group_item',
+                            'message': msg,
+                            'caption': await get_parsed_msg(msg.caption or "", msg.caption_entities)
+                        })
+                
+                if valid_media:
+                    return {'type': 'media_group', 'items': valid_media}, None
+                else:
+                    return None, "No valid media in group"
+            except Exception as e:
+                return None, f"Media group processing failed: {e}"
+
+        # Handle single media
+        elif chat_message.media:
+            try:
+                filename = get_file_name(message_id, chat_message)
+                download_path = get_download_path(message.id, filename)
+
+                # Download with timeout
+                media_path = await asyncio.wait_for(
+                    chat_message.download(
+                        file_name=download_path,
+                        progress=Leaves.progress_for_pyrogram,
+                        progress_args=progress_callback or ("🔓 Downloading", None, time()),
+                    ),
+                    timeout=300  # 5 minute timeout
+                )
+
+                # Determine media type
+                media_type = (
+                    "photo"
+                    if chat_message.photo
+                    else "video"
+                    if chat_message.video
+                    else "audio"
+                    if chat_message.audio
+                    else "document"
+                )
+                
+                return {
+                    'type': 'single_media',
+                    'media_path': media_path,
+                    'media_type': media_type,
+                    'caption': parsed_caption
+                }, None
+
+            except asyncio.TimeoutError:
+                return None, "Download timeout"
+            except Exception as e:
+                return None, f"Download failed: {e}"
+
+        # Handle text content
+        elif chat_message.text or chat_message.caption:
+            return {
+                'type': 'text',
+                'content': parsed_text or parsed_caption
+            }, None
+        else:
+            return None, "No media or text found"
+
+    except Exception as e:
+        LOGGER(__name__).error(f"Error in handle_batch_download: {e}")
+        return None, f"Unexpected error: {e}"
+
 @bot.on_message(filters.command("bdl") & filters.private)
 async def download_range(bot: Client, message: Message):
     args = message.text.split()
@@ -326,48 +460,136 @@ async def download_range(bot: Client, message: Message):
         pass
 
     prefix = args[1].rsplit("/", 1)[0]
-    loading = await message.reply(f"📥 **Downloading posts {start_id}–{end_id}…**")
+    total_posts = end_id - start_id + 1
+    
+    # Create progress message
+    progress_msg = await message.reply(f"📥 **Batch Download Progress**\n`0/{total_posts} posts processed`")
 
     downloaded = skipped = failed = 0
+    collected_media = []
+    temp_files = []
 
-    for msg_id in range(start_id, end_id + 1):
-        url = f"{prefix}/{msg_id}"
-        try:
-            chat_msg = await user.get_messages(chat_id=start_chat, message_ids=msg_id)
-            if not chat_msg:
-                skipped += 1
-                continue
-
-            has_media = bool(chat_msg.media_group_id or chat_msg.media)
-            has_text  = bool(chat_msg.text or chat_msg.caption)
-            if not (has_media or has_text):
-                skipped += 1
-                continue
-
-            task = track_task(handle_download(bot, message, url))
+    try:
+        for i, msg_id in enumerate(range(start_id, end_id + 1), 1):
+            url = f"{prefix}/{msg_id}"
+            
+            # Update progress
             try:
-                await task
-                downloaded += 1
+                await progress_msg.edit_text(f"📥 **Batch Download Progress**\n`{i}/{total_posts} posts processed`\n\n✅ Downloaded: {downloaded} | ⏭️ Skipped: {skipped} | ❌ Failed: {failed}")
+            except Exception:
+                pass  # Continue even if progress update fails
+            
+            try:
+                # Check if message exists
+                chat_msg = await user.get_messages(chat_id=start_chat, message_ids=msg_id)
+                if not chat_msg:
+                    skipped += 1
+                    continue
+
+                has_media = bool(chat_msg.media_group_id or chat_msg.media)
+                has_text  = bool(chat_msg.text or chat_msg.caption)
+                if not (has_media or has_text):
+                    skipped += 1
+                    continue
+
+                # Download the content
+                result, error = await handle_batch_download(bot, message, url)
+                
+                if result:
+                    collected_media.append(result)
+                    downloaded += 1
+                    
+                    # Track temp files for cleanup
+                    if result.get('type') == 'single_media' and result.get('media_path'):
+                        temp_files.append(result['media_path'])
+                else:
+                    failed += 1
+                    LOGGER(__name__).warning(f"Failed to download {url}: {error}")
+
             except asyncio.CancelledError:
-                await loading.delete()
-                return await message.reply(
-                    f"**❌ Batch canceled** after downloading `{downloaded}` posts."
+                await progress_msg.delete()
+                return await message.reply(f"**❌ Batch canceled** after processing `{i-1}/{total_posts}` posts.")
+            except Exception as e:
+                failed += 1
+                LOGGER(__name__).error(f"Error at {url}: {e}")
+
+            # Small delay to avoid rate limiting
+            await asyncio.sleep(1)
+
+        # Update final progress
+        await progress_msg.edit_text(f"📥 **Batch Download Complete!**\n`{total_posts} posts processed`\n\n✅ Downloaded: {downloaded} | ⏭️ Skipped: {skipped} | ❌ Failed: {failed}\n\n📤 **Sending media...**")
+
+        # Send collected media
+        if collected_media:
+            await send_batch_media(bot, message, collected_media)
+        
+        # Final status
+        await progress_msg.edit_text(
+            "**✅ Batch Process Complete!**\n"
+            "━━━━━━━━━━━━━━━━━━━\n"
+            f"📥 **Downloaded** : `{downloaded}` post(s)\n"
+            f"⏭️ **Skipped**    : `{skipped}` (no content)\n"
+            f"❌ **Failed**     : `{failed}` error(s)\n"
+            f"📤 **Sent**       : `{len(collected_media)}` media items"
+        )
+
+    except Exception as e:
+        LOGGER(__name__).error(f"Batch download error: {e}")
+        await message.reply(f"**❌ Batch download failed: {e}**")
+    finally:
+        # Cleanup temp files
+        for temp_file in temp_files:
+            if temp_file and os.path.exists(temp_file):
+                cleanup_download(temp_file)
+
+async def send_batch_media(bot: Client, message: Message, collected_media: list):
+    """Send collected media in batches"""
+    try:
+        # Group media by type for efficient sending
+        media_groups = []
+        single_media = []
+        text_messages = []
+        
+        for item in collected_media:
+            if item['type'] == 'media_group':
+                media_groups.append(item)
+            elif item['type'] == 'single_media':
+                single_media.append(item)
+            elif item['type'] == 'text':
+                text_messages.append(item)
+        
+        # Send text messages first
+        for text_item in text_messages:
+            try:
+                await message.reply(text_item['content'])
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to send text: {e}")
+        
+        # Send media groups
+        for group_item in media_groups:
+            try:
+                await processMediaGroup(group_item['items'][0]['message'], bot, message)
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to send media group: {e}")
+        
+        # Send single media items
+        for media_item in single_media:
+            try:
+                await send_media(
+                    bot,
+                    message,
+                    media_item['media_path'],
+                    media_item['media_type'],
+                    media_item['caption'],
+                    None,  # No progress message for batch
+                    time()
                 )
-
-        except Exception as e:
-            failed += 1
-            LOGGER(__name__).error(f"Error at {url}: {e}")
-
-        await asyncio.sleep(3)
-
-    await loading.delete()
-    await message.reply(
-        "**✅ Batch Process Complete!**\n"
-        "━━━━━━━━━━━━━━━━━━━\n"
-        f"📥 **Downloaded** : `{downloaded}` post(s)\n"
-        f"⏭️ **Skipped**    : `{skipped}` (no content)\n"
-        f"❌ **Failed**     : `{failed}` error(s)"
-    )
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to send single media: {e}")
+                
+    except Exception as e:
+        LOGGER(__name__).error(f"Error sending batch media: {e}")
+        await message.reply("**❌ Error sending some media items.**")
 
 
 @bot.on_message(filters.private & ~filters.command(["start", "help", "dl", "stats", "logs", "killall"]))
