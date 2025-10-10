@@ -1,5 +1,6 @@
-# Copyright (C) @TheSmartBisnu
-# Channel: https://t.me/itsSmartDev
+# Da Vault Media Downloader Bot
+# Custom built for private channel media access
+# Built with ❤️ for secure media downloading
 
 import os
 import shutil
@@ -36,9 +37,9 @@ from helpers.msg import (
 from config import PyroConf
 from logger import LOGGER
 
-# Initialize the bot client
+# Initialize the Da Vault bot client
 bot = Client(
-    "media_bot",
+    "da_vault_bot",
     api_id=PyroConf.API_ID,
     api_hash=PyroConf.API_HASH,
     bot_token=PyroConf.BOT_TOKEN,
@@ -63,17 +64,23 @@ def track_task(coro):
 @bot.on_message(filters.command("start") & filters.private)
 async def start(_, message: Message):
     welcome_text = (
-        "👋 **Welcome to Media Downloader Bot!**\n\n"
-        "I can grab photos, videos, audio, and documents from any Telegram post.\n"
-        "Just send me a link (paste it directly or use `/dl <link>`),\n"
-        "or reply to a message with `/dl`.\n\n"
-        "ℹ️ Use `/help` to view all commands and examples.\n"
-        "🔒 Make sure the user client is part of the chat.\n\n"
-        "Ready? Send me a Telegram post link!"
+        "🔐 **Welcome to Da Vault!**\n\n"
+        "Your personal media extraction bot for private channels.\n"
+        "I can bypass download restrictions and grab any media from Telegram posts.\n\n"
+        "**How to use:**\n"
+        "• Send me any Telegram post link\n"
+        "• Use `/dl <link>` for direct downloads\n"
+        "• Reply to messages with `/dl`\n\n"
+        "**Features:**\n"
+        "• 🚫 Bypasses download restrictions\n"
+        "• 📱 Works with private channels\n"
+        "• 🎬 Supports all media types\n"
+        "• ⚡ Fast and reliable\n\n"
+        "Ready to unlock restricted content? Send me a link! 🔓"
     )
 
     markup = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Update Channel", url="https://t.me/itsSmartDev")]]
+        [[InlineKeyboardButton("🔓 Da Vault", url="https://t.me/da_vault_bot")]]
     )
     await message.reply(welcome_text, reply_markup=markup, disable_web_page_preview=True)
 
@@ -81,28 +88,31 @@ async def start(_, message: Message):
 @bot.on_message(filters.command("help") & filters.private)
 async def help_command(_, message: Message):
     help_text = (
-        "💡 **Media Downloader Bot Help**\n\n"
-        "➤ **Download Media**\n"
-        "   – Send `/dl <post_URL>` **or** just paste a Telegram post link to fetch photos, videos, audio, or documents.\n\n"
-        "➤ **Batch Download**\n"
-        "   – Send `/bdl start_link end_link` to grab a series of posts in one go.\n"
-        "     💡 Example: `/bdl https://t.me/mychannel/100 https://t.me/mychannel/120`\n"
-        "**It will download all posts from ID 100 to 120.**\n\n"
-        "➤ **Requirements**\n"
-        "   – Make sure the user client is part of the chat.\n\n"
-        "➤ **If the bot hangs**\n"
-        "   – Send `/killall` to cancel any pending downloads.\n\n"
-        "➤ **Logs**\n"
-        "   – Send `/logs` to download the bot’s logs file.\n\n"
-        "➤ **Stats**\n"
-        "   – Send `/stats` to view current status:\n\n"
-        "**Example**:\n"
-        "  • `/dl https://t.me/itsSmartDev/547`\n"
-        "  • `https://t.me/itsSmartDev/547`"
+        "🔐 **Da Vault Help & Commands**\n\n"
+        "**🚀 Download Media**\n"
+        "• Send any Telegram post link directly\n"
+        "• Use `/dl <link>` for specific downloads\n"
+        "• Reply to messages with `/dl`\n\n"
+        "**📦 Batch Downloads**\n"
+        "• `/bdl start_link end_link` for multiple posts\n"
+        "• Example: `/bdl https://t.me/channel/100 https://t.me/channel/120`\n"
+        "• Downloads all posts from ID 100 to 120\n\n"
+        "**⚙️ Management Commands**\n"
+        "• `/stats` - View bot performance stats\n"
+        "• `/logs` - Download bot logs\n"
+        "• `/killall` - Cancel all running downloads\n\n"
+        "**🔓 Special Features**\n"
+        "• Bypasses download restrictions\n"
+        "• Works with private channels\n"
+        "• Supports all media types\n"
+        "• Fast and reliable downloads\n\n"
+        "**Examples:**\n"
+        "• `https://t.me/private_channel/123`\n"
+        "• `/dl https://t.me/restricted_channel/456`"
     )
     
     markup = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Update Channel", url="https://t.me/itsSmartDev")]]
+        [[InlineKeyboardButton("🔓 Da Vault", url="https://t.me/da_vault_bot")]]
     )
     await message.reply(help_text, reply_markup=markup, disable_web_page_preview=True)
 
@@ -148,7 +158,7 @@ async def handle_download(bot: Client, message: Message, post_url: str):
 
         elif chat_message.media:
             start_time = time()
-            progress_message = await message.reply("**📥 Downloading Progress...**")
+            progress_message = await message.reply("**🔓 Unlocking content...**")
 
             filename = get_file_name(message_id, chat_message)
             download_path = get_download_path(message.id, filename)
@@ -157,7 +167,7 @@ async def handle_download(bot: Client, message: Message, post_url: str):
                 file_name=download_path,
                 progress=Leaves.progress_for_pyrogram,
                 progress_args=progressArgs(
-                    "📥 Downloading Progress", progress_message, start_time
+                    "🔓 Unlocking Content", progress_message, start_time
                 ),
             )
 
@@ -303,17 +313,17 @@ async def stats(_, message: Message):
     process = psutil.Process(os.getpid())
 
     stats = (
-        "**≧◉◡◉≦ Bot is Up and Running successfully.**\n\n"
-        f"**➜ Bot Uptime:** `{currentTime}`\n"
-        f"**➜ Total Disk Space:** `{total}`\n"
-        f"**➜ Used:** `{used}`\n"
-        f"**➜ Free:** `{free}`\n"
-        f"**➜ Memory Usage:** `{round(process.memory_info()[0] / 1024**2)} MiB`\n\n"
-        f"**➜ Upload:** `{sent}`\n"
-        f"**➜ Download:** `{recv}`\n\n"
-        f"**➜ CPU:** `{cpuUsage}%` | "
-        f"**➜ RAM:** `{memory}%` | "
-        f"**➜ DISK:** `{disk}%`"
+        "🔐 **Da Vault Status Report**\n\n"
+        f"**⏱️ Uptime:** `{currentTime}`\n"
+        f"**💾 Storage:** `{used} / {total}` (Free: `{free}`)\n"
+        f"**🧠 Memory:** `{round(process.memory_info()[0] / 1024**2)} MiB`\n\n"
+        f"**📤 Uploaded:** `{sent}`\n"
+        f"**📥 Downloaded:** `{recv}`\n\n"
+        f"**⚡ Performance:**\n"
+        f"• CPU: `{cpuUsage}%`\n"
+        f"• RAM: `{memory}%`\n"
+        f"• Disk: `{disk}%`\n\n"
+        "🔓 **Status:** Ready to unlock restricted content!"
     )
     await message.reply(stats)
 

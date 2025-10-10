@@ -1,9 +1,161 @@
-*__pycache__*
-*.session*
-*.vscode*
-# *.env
+# Da Vault - Git Ignore File
+# =========================
+
+# Sensitive Configuration Files
+config.env
+*.session
+*.session-journal
+
+# API Keys and Credentials
+.env
+.env.local
+.env.*.local
+*_key.txt
+*_credentials.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE and Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs and Temporary Files
 *.log
-*.json
-*.html
-./*.py
-test.py
+logs/
+temp/
+tmp/
+*.tmp
+
+# Downloads and Media
+downloads/
+media/
+videos/
+images/
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.wmv
+*.flv
+*.webm
+*.mp3
+*.wav
+*.flac
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.tiff
+
+# Cache and Temporary Data
+cache/
+.cache/
+*.cache
+tdata/
+user_data/
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Backup Files
+*.bak
+*.backup
+*.old
+*.orig
+
+# Test Files
+test_*
+*_test.py
+tests/
+
+# Documentation Build
+docs/_build/
+site/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+
+# PEP 582
+__pypackages__/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# Telegram Desktop Data
+tdata/
+user_data/
+*.tdata
+
+# Session Files (Keep these out of Git!)
+*.session
+*.session-journal
+user_session.session
+user_session.session-journal
