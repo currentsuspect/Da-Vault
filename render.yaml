@@ -4,7 +4,7 @@ services:
     env: python
     plan: free
     buildCommand: pip install -r requirements.txt && chmod +x start.sh
-    startCommand: ./start.sh
+    startCommand: python cloud_simple.py
     envVars:
       - key: API_ID
         sync: false

@@ -56,30 +56,49 @@ def run_bot_with_retry():
         try:
             print(f"🚀 Starting Da Vault Bot (Attempt {retry_count + 1}/{max_retries})")
             
-            # Import and run the main bot
-            from main import main
+            # Import the bot components directly
+            from main import bot, user
+            from logger import LOGGER
+            import signal
             
             # Setup asyncio for cloud
             setup_asyncio_policy()
             
-            # Run the bot
-            asyncio.run(main())
+            # Setup signal handlers
+            def signal_handler(signum, frame):
+                print(f"\n🛑 Received signal {signum}, shutting down...")
+                sys.exit(0)
             
+            signal.signal(signal.SIGINT, signal_handler)
+            signal.signal(signal.SIGTERM, signal_handler)
+            
+            # Start the bot using the working method
+            LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
+            LOGGER(__name__).info("Bot Started!")
+            
+            # Start user client first
+            try:
+                user.start()
+                LOGGER(__name__).info("User client started successfully")
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to start user client: {e}")
+                LOGGER(__name__).error("Please check your SESSION_STRING in config.env")
+                sys.exit(1)
+            
+            # Start bot using the working method
+            try:
+                bot.run()
+            except Exception as e:
+                LOGGER(__name__).error(f"Bot runtime error: {e}")
+                raise
+                
         except RuntimeError as e:
             if "no current event loop" in str(e).lower():
                 print(f"⚠️  Event loop error (attempt {retry_count + 1}): {e}")
                 retry_count += 1
                 if retry_count < max_retries:
                     print("🔄 Retrying with different asyncio setup...")
-                    # Try different asyncio setup
-                    try:
-                        loop = asyncio.new_event_loop()
-                        asyncio.set_event_loop(loop)
-                        loop.run_until_complete(main())
-                        break
-                    except Exception as retry_e:
-                        print(f"❌ Retry failed: {retry_e}")
-                        continue
+                    continue
                 else:
                     print("❌ Max retries reached. Bot failed to start.")
                     sys.exit(1)

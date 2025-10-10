@@ -31,12 +31,39 @@ def main():
     setup_asyncio()
     
     try:
-        # Import and run the bot
-        from main import main as bot_main
+        # Import the bot components directly
+        from main import bot, user
+        from logger import LOGGER
+        import signal
         
-        # Run the bot
-        asyncio.run(bot_main())
+        # Setup signal handlers
+        def signal_handler(signum, frame):
+            print(f"\n🛑 Received signal {signum}, shutting down...")
+            sys.exit(0)
         
+        signal.signal(signal.SIGINT, signal_handler)
+        signal.signal(signal.SIGTERM, signal_handler)
+        
+        # Start the bot using the working method
+        LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
+        LOGGER(__name__).info("Bot Started!")
+        
+        # Start user client first
+        try:
+            user.start()
+            LOGGER(__name__).info("User client started successfully")
+        except Exception as e:
+            LOGGER(__name__).error(f"Failed to start user client: {e}")
+            LOGGER(__name__).error("Please check your SESSION_STRING in config.env")
+            sys.exit(1)
+        
+        # Start bot using the working method
+        try:
+            bot.run()
+        except Exception as e:
+            LOGGER(__name__).error(f"Bot runtime error: {e}")
+            raise
+            
     except RuntimeError as e:
         if "no current event loop" in str(e).lower():
             print("⚠️  Event loop error detected. Using alternative approach...")
@@ -44,7 +71,13 @@ def main():
                 # Create new event loop
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-                loop.run_until_complete(bot_main())
+                # Try the working approach
+                from main import bot, user
+                from logger import LOGGER
+                
+                LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
+                user.start()
+                bot.run()
             except Exception as alt_e:
                 print(f"❌ Alternative approach failed: {alt_e}")
                 print("❌ Bot cannot start due to Python compatibility issues.")
