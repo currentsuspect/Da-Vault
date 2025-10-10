@@ -37,7 +37,15 @@ def main():
     # Setup signal handlers
     def signal_handler(signum, frame):
         print(f"\n🛑 Received signal {signum}, shutting down...")
-        sys.exit(0)
+        try:
+            # Try graceful shutdown first
+            import asyncio
+            from main import graceful_shutdown
+            asyncio.run(graceful_shutdown())
+        except Exception as e:
+            print(f"⚠️  Graceful shutdown failed: {e}")
+        finally:
+            sys.exit(0)
     
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)

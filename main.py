@@ -848,14 +848,26 @@ async def graceful_shutdown():
                 if not task.done():
                     task.cancel()
         
-        # Stop clients
-        if user.is_connected:
-            await user.stop()
-            LOGGER(__name__).info("User client stopped")
+        # Stop clients with timeout
+        try:
+            if user.is_connected:
+                await asyncio.wait_for(user.stop(), timeout=5.0)
+                LOGGER(__name__).info("User client stopped")
+        except asyncio.TimeoutError:
+            LOGGER(__name__).warning("User client stop timeout, forcing stop")
+            user.stop()
+        except Exception as e:
+            LOGGER(__name__).warning(f"Error stopping user client: {e}")
         
-        if bot.is_connected:
-            await bot.stop()
-            LOGGER(__name__).info("Bot client stopped")
+        try:
+            if bot.is_connected:
+                await asyncio.wait_for(bot.stop(), timeout=5.0)
+                LOGGER(__name__).info("Bot client stopped")
+        except asyncio.TimeoutError:
+            LOGGER(__name__).warning("Bot client stop timeout, forcing stop")
+            bot.stop()
+        except Exception as e:
+            LOGGER(__name__).warning(f"Error stopping bot client: {e}")
             
     except Exception as e:
         LOGGER(__name__).error(f"Error during shutdown: {e}")
@@ -865,7 +877,19 @@ async def graceful_shutdown():
 def signal_handler(signum, frame):
     """Handle shutdown signals"""
     LOGGER(__name__).info(f"Received signal {signum}, initiating shutdown...")
-    asyncio.create_task(graceful_shutdown())
+    try:
+        # Try to get the current event loop
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            # Schedule the shutdown task
+            asyncio.create_task(graceful_shutdown())
+        else:
+            # Run the shutdown in a new event loop
+            asyncio.run(graceful_shutdown())
+    except Exception as e:
+        LOGGER(__name__).error(f"Error in signal handler: {e}")
+        # Force exit if graceful shutdown fails
+        sys.exit(0)
 
 async def main():
     """Main async function for cloud deployment"""
