@@ -67,6 +67,11 @@ def main():
         LOGGER(__name__).info("🔐 Da Vault Bot Starting on Railway...")
         LOGGER(__name__).info("Bot Started!")
         
+        # Give health server time to start
+        import time
+        time.sleep(3)
+        LOGGER(__name__).info("Health check server should be running")
+        
         # Start user client first
         try:
             user.start()
