@@ -15,17 +15,44 @@ def get_download_path(folder_id: int, filename: str, root_dir: str = "downloads"
 
 
 def cleanup_download(path: str) -> None:
+    """Clean up downloaded files with comprehensive error handling"""
+    if not path:
+        return
+        
     try:
         LOGGER(__name__).info(f"Cleaning Download: {path}")
         
+        # Remove main file
         if os.path.exists(path):
-            os.remove(path)
-        if os.path.exists(path + ".temp"):
-            os.remove(path + ".temp")
+            try:
+                os.remove(path)
+                LOGGER(__name__).debug(f"Removed file: {path}")
+            except (OSError, PermissionError) as e:
+                LOGGER(__name__).warning(f"Could not remove file {path}: {e}")
+        
+        # Remove temp file
+        temp_path = path + ".temp"
+        if os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+                LOGGER(__name__).debug(f"Removed temp file: {temp_path}")
+            except (OSError, PermissionError) as e:
+                LOGGER(__name__).warning(f"Could not remove temp file {temp_path}: {e}")
 
-        folder = os.path.dirname(path)
-        if os.path.isdir(folder) and not os.listdir(folder):
-            os.rmdir(folder)
+        # Clean up empty folder
+        try:
+            folder = os.path.dirname(path)
+            if folder and os.path.isdir(folder):
+                # Check if folder is empty
+                try:
+                    if not os.listdir(folder):
+                        os.rmdir(folder)
+                        LOGGER(__name__).debug(f"Removed empty folder: {folder}")
+                except OSError:
+                    # Folder not empty or permission denied
+                    pass
+        except Exception as e:
+            LOGGER(__name__).debug(f"Could not clean folder {folder}: {e}")
 
     except Exception as e:
         LOGGER(__name__).error(f"Cleanup failed for {path}: {e}")

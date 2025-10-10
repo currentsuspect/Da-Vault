@@ -118,94 +118,172 @@ async def help_command(_, message: Message):
 
 
 async def handle_download(bot: Client, message: Message, post_url: str):
-    # Cut off URL at '?' if present
-    if "?" in post_url:
-        post_url = post_url.split("?", 1)[0]
-
+    """Handle media download with comprehensive error handling"""
+    progress_message = None
+    media_path = None
+    
     try:
-        chat_id, message_id = getChatMsgID(post_url)
-        chat_message = await user.get_messages(chat_id=chat_id, message_ids=message_id)
+        # Validate URL format
+        if not post_url.startswith("https://t.me/"):
+            await message.reply("**❌ Invalid URL format. Please provide a valid Telegram post URL.**")
+            return
+        
+        # Cut off URL at '?' if present
+        if "?" in post_url:
+            post_url = post_url.split("?", 1)[0]
+
+        # Parse URL and get message
+        try:
+            chat_id, message_id = getChatMsgID(post_url)
+        except ValueError as e:
+            await message.reply(f"**❌ Invalid post URL: {str(e)}**")
+            return
+
+        # Check if user client is available
+        if not user.is_connected:
+            await message.reply("**❌ User session not connected. Please restart the bot.**")
+            return
+
+        # Get the message
+        try:
+            chat_message = await user.get_messages(chat_id=chat_id, message_ids=message_id)
+        except Exception as e:
+            LOGGER(__name__).error(f"Failed to get message: {e}")
+            await message.reply("**❌ Could not access the message. Make sure the user client is part of the chat.**")
+            return
+
+        if not chat_message:
+            await message.reply("**❌ Message not found or deleted.**")
+            return
 
         LOGGER(__name__).info(f"Downloading media from URL: {post_url}")
 
+        # Check file size limits
         if chat_message.document or chat_message.video or chat_message.audio:
-            file_size = (
-                chat_message.document.file_size
-                if chat_message.document
-                else chat_message.video.file_size
-                if chat_message.video
-                else chat_message.audio.file_size
-            )
+            try:
+                file_size = (
+                    chat_message.document.file_size
+                    if chat_message.document
+                    else chat_message.video.file_size
+                    if chat_message.video
+                    else chat_message.audio.file_size
+                )
 
-            if not await fileSizeLimit(
-                file_size, message, "download", user.me.is_premium
-            ):
+                if not await fileSizeLimit(
+                    file_size, message, "download", user.me.is_premium
+                ):
+                    return
+            except Exception as e:
+                LOGGER(__name__).warning(f"Could not check file size: {e}")
+
+        # Parse text content
+        try:
+            parsed_caption = await get_parsed_msg(
+                chat_message.caption or "", chat_message.caption_entities
+            )
+            parsed_text = await get_parsed_msg(
+                chat_message.text or "", chat_message.entities
+            )
+        except Exception as e:
+            LOGGER(__name__).warning(f"Could not parse text content: {e}")
+            parsed_caption = chat_message.caption or ""
+            parsed_text = chat_message.text or ""
+
+        # Handle media groups
+        if chat_message.media_group_id:
+            try:
+                if not await processMediaGroup(chat_message, bot, message):
+                    await message.reply(
+                        "**❌ Could not extract any valid media from the media group.**"
+                    )
+                return
+            except Exception as e:
+                LOGGER(__name__).error(f"Media group processing failed: {e}")
+                await message.reply("**❌ Failed to process media group.**")
                 return
 
-        parsed_caption = await get_parsed_msg(
-            chat_message.caption or "", chat_message.caption_entities
-        )
-        parsed_text = await get_parsed_msg(
-            chat_message.text or "", chat_message.entities
-        )
-
-        if chat_message.media_group_id:
-            if not await processMediaGroup(chat_message, bot, message):
-                await message.reply(
-                    "**Could not extract any valid media from the media group.**"
-                )
-            return
-
+        # Handle single media
         elif chat_message.media:
             start_time = time()
             progress_message = await message.reply("**🔓 Unlocking content...**")
 
-            filename = get_file_name(message_id, chat_message)
-            download_path = get_download_path(message.id, filename)
+            try:
+                filename = get_file_name(message_id, chat_message)
+                download_path = get_download_path(message.id, filename)
 
-            media_path = await chat_message.download(
-                file_name=download_path,
-                progress=Leaves.progress_for_pyrogram,
-                progress_args=progressArgs(
-                    "🔓 Unlocking Content", progress_message, start_time
-                ),
-            )
+                # Download with timeout
+                media_path = await asyncio.wait_for(
+                    chat_message.download(
+                        file_name=download_path,
+                        progress=Leaves.progress_for_pyrogram,
+                        progress_args=progressArgs(
+                            "🔓 Unlocking Content", progress_message, start_time
+                        ),
+                    ),
+                    timeout=300  # 5 minute timeout
+                )
 
-            LOGGER(__name__).info(f"Downloaded media: {media_path}")
+                LOGGER(__name__).info(f"Downloaded media: {media_path}")
 
-            media_type = (
-                "photo"
-                if chat_message.photo
-                else "video"
-                if chat_message.video
-                else "audio"
-                if chat_message.audio
-                else "document"
-            )
-            await send_media(
-                bot,
-                message,
-                media_path,
-                media_type,
-                parsed_caption,
-                progress_message,
-                start_time,
-            )
+                # Determine media type
+                media_type = (
+                    "photo"
+                    if chat_message.photo
+                    else "video"
+                    if chat_message.video
+                    else "audio"
+                    if chat_message.audio
+                    else "document"
+                )
+                
+                # Send media
+                await send_media(
+                    bot,
+                    message,
+                    media_path,
+                    media_type,
+                    parsed_caption,
+                    progress_message,
+                    start_time,
+                )
 
-            cleanup_download(media_path)
-            await progress_message.delete()
+            except asyncio.TimeoutError:
+                await message.reply("**❌ Download timeout. The file might be too large or slow to download.**")
+                return
+            except Exception as e:
+                LOGGER(__name__).error(f"Download failed: {e}")
+                await message.reply("**❌ Download failed. Please try again.**")
+                return
+            finally:
+                # Cleanup
+                if media_path:
+                    cleanup_download(media_path)
+                if progress_message:
+                    try:
+                        await progress_message.delete()
+                    except Exception:
+                        pass
 
+        # Handle text content
         elif chat_message.text or chat_message.caption:
-            await message.reply(parsed_text or parsed_caption)
+            try:
+                await message.reply(parsed_text or parsed_caption)
+            except Exception as e:
+                LOGGER(__name__).error(f"Failed to send text: {e}")
+                await message.reply("**❌ Failed to send text content.**")
         else:
-            await message.reply("**No media or text found in the post URL.**")
+            await message.reply("**❌ No media or text found in the post URL.**")
 
-    except (PeerIdInvalid, BadRequest, KeyError):
-        await message.reply("**Make sure the user client is part of the chat.**")
+    except (PeerIdInvalid, BadRequest, KeyError) as e:
+        LOGGER(__name__).error(f"Access denied: {e}")
+        await message.reply("**❌ Access denied. Make sure the user client is part of the chat.**")
     except Exception as e:
-        error_message = f"**❌ {str(e)}**"
-        await message.reply(error_message)
-        LOGGER(__name__).error(e)
+        LOGGER(__name__).error(f"Unexpected error in handle_download: {e}")
+        await message.reply("**❌ An unexpected error occurred. Please try again.**")
+    finally:
+        # Ensure cleanup
+        if media_path and os.path.exists(media_path):
+            cleanup_download(media_path)
 
 
 @bot.on_message(filters.command("dl") & filters.private)
@@ -346,14 +424,73 @@ async def cancel_all_tasks(_, message: Message):
     await message.reply(f"**Cancelled {cancelled} running task(s).**")
 
 
-if __name__ == "__main__":
+async def graceful_shutdown():
+    """Gracefully shutdown the bot and user client"""
     try:
-        LOGGER(__name__).info("Bot Started!")
-        user.start()
-        bot.run()
-    except KeyboardInterrupt:
-        pass
-    except Exception as err:
-        LOGGER(__name__).error(err)
+        LOGGER(__name__).info("Shutting down gracefully...")
+        
+        # Cancel all running tasks
+        if RUNNING_TASKS:
+            LOGGER(__name__).info(f"Cancelling {len(RUNNING_TASKS)} running tasks...")
+            for task in list(RUNNING_TASKS):
+                if not task.done():
+                    task.cancel()
+        
+        # Stop clients
+        if user.is_connected:
+            await user.stop()
+            LOGGER(__name__).info("User client stopped")
+        
+        if bot.is_connected:
+            await bot.stop()
+            LOGGER(__name__).info("Bot client stopped")
+            
+    except Exception as e:
+        LOGGER(__name__).error(f"Error during shutdown: {e}")
     finally:
+        LOGGER(__name__).info("Shutdown complete")
+
+def signal_handler(signum, frame):
+    """Handle shutdown signals"""
+    LOGGER(__name__).info(f"Received signal {signum}, initiating shutdown...")
+    asyncio.create_task(graceful_shutdown())
+
+if __name__ == "__main__":
+    import signal
+    
+    # Set up signal handlers for graceful shutdown
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+    
+    try:
+        LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
+        LOGGER(__name__).info("Bot Started!")
+        
+        # Start user client first
+        try:
+            user.start()
+            LOGGER(__name__).info("User client started successfully")
+        except Exception as e:
+            LOGGER(__name__).error(f"Failed to start user client: {e}")
+            LOGGER(__name__).error("Please check your SESSION_STRING in config.env")
+            sys.exit(1)
+        
+        # Start bot
+        try:
+            bot.run()
+        except Exception as e:
+            LOGGER(__name__).error(f"Bot runtime error: {e}")
+            raise
+            
+    except KeyboardInterrupt:
+        LOGGER(__name__).info("Received keyboard interrupt")
+    except Exception as err:
+        LOGGER(__name__).error(f"Critical error: {err}")
+        LOGGER(__name__).error("Bot stopped due to error")
+    finally:
+        # Ensure graceful shutdown
+        try:
+            asyncio.run(graceful_shutdown())
+        except Exception as e:
+            LOGGER(__name__).error(f"Error in final cleanup: {e}")
         LOGGER(__name__).info("Bot Stopped")

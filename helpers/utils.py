@@ -36,21 +36,49 @@ Speed: {speed}/s
 Estimated Time Left: {est_time} seconds
 """
 
-async def cmd_exec(cmd, shell=False):
-    if shell:
-        proc = await create_subprocess_shell(cmd, stdout=PIPE, stderr=PIPE)
-    else:
-        proc = await create_subprocess_exec(*cmd, stdout=PIPE, stderr=PIPE)
-    stdout, stderr = await proc.communicate()
+async def cmd_exec(cmd, shell=False, timeout=30):
+    """Execute command with comprehensive error handling and timeout"""
+    proc = None
     try:
-        stdout = stdout.decode().strip()
-    except:
-        stdout = "Unable to decode the response!"
-    try:
-        stderr = stderr.decode().strip()
-    except:
-        stderr = "Unable to decode the error!"
-    return stdout, stderr, proc.returncode
+        if shell:
+            proc = await create_subprocess_shell(cmd, stdout=PIPE, stderr=PIPE)
+        else:
+            if not cmd or not isinstance(cmd, (list, tuple)):
+                raise ValueError("Command must be a non-empty list or tuple")
+            proc = await create_subprocess_exec(*cmd, stdout=PIPE, stderr=PIPE)
+        
+        # Wait for process with timeout
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        
+        # Decode output with error handling
+        try:
+            stdout = stdout.decode('utf-8', errors='replace').strip()
+        except Exception:
+            stdout = "Unable to decode the response!"
+            
+        try:
+            stderr = stderr.decode('utf-8', errors='replace').strip()
+        except Exception:
+            stderr = "Unable to decode the error!"
+            
+        return stdout, stderr, proc.returncode
+        
+    except asyncio.TimeoutError:
+        if proc:
+            try:
+                proc.kill()
+                await proc.wait()
+            except Exception:
+                pass
+        return "", f"Command timed out after {timeout} seconds", -1
+    except Exception as e:
+        return "", f"Command execution failed: {str(e)}", -1
+    finally:
+        if proc and proc.returncode is None:
+            try:
+                proc.kill()
+            except Exception:
+                pass
 
 
 async def get_media_info(path):
