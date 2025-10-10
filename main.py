@@ -192,10 +192,24 @@ async def handle_download(bot: Client, message: Message, post_url: str):
         # Handle media groups
         if chat_message.media_group_id:
             try:
+                start_time = time()
+                progress_message = await message.reply("**📸 Processing media group...**")
+                
                 if not await processMediaGroup(chat_message, bot, message):
                     await message.reply(
                         "**❌ Could not extract any valid media from the media group.**"
                     )
+                    return
+                
+                # Send completion notification for media groups
+                completion_time = get_readable_time(int(time() - start_time))
+                success_msg = (
+                    f"✅ **Media Group Complete!**\n"
+                    f"📸 **Type:** Media Group (Multiple Items)\n"
+                    f"⏱️ **Time:** {completion_time}\n"
+                    f"🔓 **All content unlocked successfully!**"
+                )
+                await message.reply(success_msg)
                 return
             except Exception as e:
                 LOGGER(__name__).error(f"Media group processing failed: {e}")
@@ -246,6 +260,16 @@ async def handle_download(bot: Client, message: Message, post_url: str):
                     progress_message,
                     start_time,
                 )
+                
+                # Send completion notification for single downloads
+                completion_time = get_readable_time(int(time() - start_time))
+                success_msg = (
+                    f"✅ **Download Complete!**\n"
+                    f"📁 **File:** `{filename}`\n"
+                    f"⏱️ **Time:** {completion_time}\n"
+                    f"🔓 **Content unlocked successfully!**"
+                )
+                await message.reply(success_msg)
 
             except asyncio.TimeoutError:
                 await message.reply("**❌ Download timeout. The file might be too large or slow to download.**")
@@ -527,15 +551,43 @@ async def download_range(bot: Client, message: Message):
         # Send collected media
         if collected_media:
             await send_batch_media(bot, message, collected_media)
+            
+            # Send completion notification
+            completion_msg = (
+                "🎉 **BATCH DOWNLOAD COMPLETE!** 🎉\n"
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📊 **Total Posts Processed:** `{total_posts}`\n"
+                f"✅ **Successfully Downloaded:** `{downloaded}` posts\n"
+                f"⏭️ **Skipped (No Content):** `{skipped}` posts\n"
+                f"❌ **Failed:** `{failed}` posts\n"
+                f"📤 **Media Items Sent:** `{len(collected_media)}`\n\n"
+                "🔓 **All restricted content has been unlocked!**\n"
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            )
+            await message.reply(completion_msg)
+        else:
+            # No media was collected
+            no_content_msg = (
+                "⚠️ **BATCH COMPLETE - NO CONTENT FOUND**\n"
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📊 **Total Posts Processed:** `{total_posts}`\n"
+                f"⏭️ **Skipped (No Content):** `{skipped}` posts\n"
+                f"❌ **Failed:** `{failed}` posts\n\n"
+                "💡 **No media or text content was found in the specified range.**\n"
+                "Try a different range or check if the posts contain content.\n"
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            )
+            await message.reply(no_content_msg)
         
-        # Final status
+        # Update progress message with final status
         await progress_msg.edit_text(
             "**✅ Batch Process Complete!**\n"
             "━━━━━━━━━━━━━━━━━━━\n"
             f"📥 **Downloaded** : `{downloaded}` post(s)\n"
             f"⏭️ **Skipped**    : `{skipped}` (no content)\n"
             f"❌ **Failed**     : `{failed}` error(s)\n"
-            f"📤 **Sent**       : `{len(collected_media)}` media items"
+            f"📤 **Sent**       : `{len(collected_media)}` media items\n\n"
+            "🎉 **Check above for detailed results!**"
         )
 
     except Exception as e:
