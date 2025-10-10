@@ -10,10 +10,29 @@ import subprocess
 import signal
 from pathlib import Path
 
+# Ensure we're using the virtual environment Python
+def ensure_venv():
+    """Ensure we're using the virtual environment Python"""
+    venv_python = os.path.join(os.path.dirname(__file__), 'venv', 'Scripts', 'python.exe')
+    if os.path.exists(venv_python) and sys.executable != venv_python:
+        print(f"🔄 Switching to virtual environment Python: {venv_python}")
+        os.execv(venv_python, [venv_python] + sys.argv)
+    elif not os.path.exists(venv_python):
+        print("⚠️  Virtual environment not found. Using system Python.")
+        print("💡 For local testing, make sure venv is set up properly.")
+
 def main():
     """Main launcher function - exactly like the batch file"""
     print("🔐 Da Vault Bot - Simple Cloud Launcher")
     print("=" * 50)
+    
+    # Ensure we're using virtual environment Python
+    ensure_venv()
+    
+    # Check if we're in a virtual environment
+    if not hasattr(sys, 'real_prefix') and not (hasattr(sys, 'base_prefix') and sys.base_prefix != sys.prefix):
+        print("⚠️  Warning: Not in virtual environment. Some dependencies might be missing.")
+        print("💡 For local testing, run: .\\venv\\Scripts\\Activate.ps1")
     
     # Setup signal handlers
     def signal_handler(signum, frame):
