@@ -4,13 +4,14 @@ Deploy your Da Vault bot to Railway for 24/7 operation with maximum control and 
 
 ## 🌟 **Why Railway?**
 
-- ✅ **$5 credit monthly** (enough for your bot)
-- ✅ **24/7 uptime** guaranteed, never sleeps
-- ✅ **Super fast global CDN** speeds
+- ✅ **$5 credit monthly** (enough for small bots - pay as you go after)
+- ✅ **24/7 uptime** - never sleeps unlike Render's free tier
+- ✅ **Super fast global deployment** 
 - ✅ **Full control** over deployment
 - ✅ **Real-time logs** and monitoring
-- ✅ **Auto-restart** on failure
+- ✅ **Auto-restart** on failure with health checks
 - ✅ **Easy environment management**
+- ✅ **No credit card required** for trial
 
 ---
 
@@ -49,34 +50,42 @@ SESSION_STRING = your_session_string_here
 ### **Build Process:**
 - **Builder:** NIXPACKS (automatic Python detection)
 - **Dependencies:** Installed from `requirements.txt`
-- **Python Version:** 3.11 (automatic)
+- **Python Version:** 3.11+ (automatic)
 
 ### **Deployment Settings:**
-- **Start Command:** `python cloud_simple.py`
-- **Health Check:** `/health` endpoint
-- **Restart Policy:** On failure (max 5 retries)
-- **Timeout:** 30 seconds
+- **Start Command:** `python main.py`
+- **Health Check:** `/health` endpoint (port 8000)
+- **Restart Policy:** On failure (max 10 retries)
+- **Health Check Timeout:** 100 seconds
 
 ### **Environment Variables:**
 Railway automatically detects and uses:
 - `API_ID` - Your Telegram API ID
-- `API_HASH` - Your Telegram API Hash
+- `API_HASH` - Your Telegram API Hash (32 characters)
 - `BOT_TOKEN` - Your bot token from @BotFather
-- `SESSION_STRING` - Your session string
+- `SESSION_STRING` - Your Pyrogram session string
 
 ---
 
 ## 📊 **Railway vs Render Comparison**
 
-| Feature | Railway | Render |
+| Feature | Railway | Render (Free Tier) |
 |---------|---------|--------|
-| **Free Tier** | $5 credit/month | 750 hours/month |
-| **Uptime** | 24/7 guaranteed | 24/7 with sleep |
+| **Free Tier** | $5 trial credit | 750 hours/month |
+| **Uptime** | 24/7 guaranteed | ❌ Sleeps after 15 min inactivity |
+| **Bot Support** | ✅ Perfect for bots | ❌ Not suitable for bots |
 | **Speed** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
 | **Control** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ |
 | **Logs** | Real-time | Basic |
 | **Restart** | Instant | Delayed |
 | **Monitoring** | Advanced | Basic |
+| **Health Checks** | Built-in | Limited on free tier |
+
+**Railway is the better choice for Telegram bots** because:
+- ✅ Never sleeps (Render free tier sleeps after inactivity)
+- ✅ Better suited for background processes
+- ✅ More reliable health checks
+- ✅ Faster deployment and restarts
 
 ---
 
@@ -149,11 +158,36 @@ Expected response:
 
 ### **Railway Logs to Check:**
 ```
+☁️ Detected Railway environment - using async startup
 🔐 Da Vault Bot Starting...
-Bot Started!
-User client started successfully
-Bot client started successfully
+Starting health check server...
+Health check server started on port 8000
+Health check server started!
+Starting user client...
+✅ User client started successfully
+Starting bot client...
+✅ Bot client started successfully
+🚀 Da Vault Bot is now running!
 ```
+
+**If you see these logs, your bot is working perfectly!**
+
+### **Common Error Messages:**
+
+**"Failed to start user client"**
+- Your SESSION_STRING is invalid or expired
+- Generate a new session string using `session_generator.py`
+- Make sure you set it correctly in Railway Variables
+
+**"Health check failed"**
+- Wait 2-3 minutes for first deployment
+- Railway needs time to start the server
+- Check if PORT environment variable is set (should be 8000)
+
+**"Module not found"**
+- Railway is still installing dependencies
+- Check build logs for any errors
+- Verify `requirements.txt` is correct
 
 ---
 

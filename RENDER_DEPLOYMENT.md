@@ -1,10 +1,39 @@
 # 🚀 Da Vault Bot - Render Deployment Guide
 
-Deploy your Da Vault bot to Render for 24/7 operation with super fast speeds!
+> ⚠️ **IMPORTANT WARNING:** Render's free tier is **NOT RECOMMENDED** for Telegram bots!
+> 
+> **Why?** Render's free tier **sleeps after 15 minutes of inactivity**, which means your bot will go offline frequently and won't respond to messages reliably.
+>
+> ✅ **Recommended Alternative:** Use **[Railway](RAILWAY_DEPLOYMENT.md)** instead - it never sleeps and is perfect for bots!
 
-## 🌟 **Why Render?**
+---
 
-- ✅ **Free Tier:** 750 hours/month (enough for 24/7)
+## ⚠️ **Render Free Tier Limitations**
+
+- ❌ **Sleeps after 15 min inactivity** - Your bot will be offline most of the time
+- ❌ **Slow wake-up** - Takes 30-60 seconds to respond after sleep
+- ❌ **Not suitable for bots** - Bots need to be online 24/7
+- ⚠️ **Only 750 hours/month** - Not truly unlimited
+
+## 🚀 **Use Railway Instead!**
+
+Railway is the better choice for Telegram bots:
+- ✅ **Never sleeps** - Always online 24/7
+- ✅ **$5 trial credit** - Enough for small bots
+- ✅ **Instant response** - No wake-up delays
+- ✅ **Better for bots** - Designed for background processes
+
+**[Switch to Railway Deployment Guide](RAILWAY_DEPLOYMENT.md)**
+
+---
+
+## 📝 **If You Still Want to Use Render (Paid Plan Only)**
+
+The instructions below are only recommended if you're using Render's **paid plan** which doesn't sleep.
+
+### 🌟 **Render Paid Plan Features:**
+
+- ✅ **No Sleep:** Stays online 24/7
 - ✅ **Fast Deployment:** 3 minutes setup
 - ✅ **Auto Deploy:** Updates automatically from GitHub
 - ✅ **Health Checks:** Built-in monitoring

@@ -896,36 +896,40 @@ async def main():
     """Main async function for cloud deployment"""
     try:
         LOGGER(__name__).info("🔐 Da Vault Bot Starting...")
-        LOGGER(__name__).info("Bot Started!")
         
-        # Start health check server
+        # Start health check server first
+        LOGGER(__name__).info("Starting health check server...")
         await start_web_server()
+        LOGGER(__name__).info("Health check server started!")
         
         # Start user client first
         try:
+            LOGGER(__name__).info("Starting user client...")
             await user.start()
-            LOGGER(__name__).info("User client started successfully")
+            LOGGER(__name__).info("✅ User client started successfully")
         except Exception as e:
-            LOGGER(__name__).error(f"Failed to start user client: {e}")
-            LOGGER(__name__).error("Please check your SESSION_STRING in config.env")
+            LOGGER(__name__).error(f"❌ Failed to start user client: {e}")
+            LOGGER(__name__).error("Please check your SESSION_STRING environment variable")
             sys.exit(1)
         
         # Start bot
         try:
+            LOGGER(__name__).info("Starting bot client...")
             await bot.start()
-            LOGGER(__name__).info("Bot client started successfully")
+            LOGGER(__name__).info("✅ Bot client started successfully")
+            LOGGER(__name__).info("🚀 Da Vault Bot is now running!")
             
-            # Keep running
+            # Keep running indefinitely
             await asyncio.Event().wait()
             
         except Exception as e:
-            LOGGER(__name__).error(f"Bot runtime error: {e}")
+            LOGGER(__name__).error(f"❌ Bot runtime error: {e}")
             raise
             
     except KeyboardInterrupt:
-        LOGGER(__name__).info("Received keyboard interrupt")
+        LOGGER(__name__).info("⚠️ Received keyboard interrupt")
     except Exception as err:
-        LOGGER(__name__).error(f"Critical error: {err}")
+        LOGGER(__name__).error(f"❌ Critical error: {err}")
         LOGGER(__name__).error("Bot stopped due to error")
     finally:
         # Ensure graceful shutdown
@@ -933,7 +937,7 @@ async def main():
             await graceful_shutdown()
         except Exception as e:
             LOGGER(__name__).error(f"Error in final cleanup: {e}")
-        LOGGER(__name__).info("Bot Stopped")
+        LOGGER(__name__).info("🛑 Bot Stopped")
 
 if __name__ == "__main__":
     import signal
@@ -943,12 +947,20 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, signal_handler)
     
     # Check if running in cloud environment
-    if os.getenv('RAILWAY_ENVIRONMENT') or os.getenv('RENDER') or os.getenv('REPLIT_DB_URL'):
+    is_railway = os.getenv('RAILWAY_ENVIRONMENT') or os.getenv('RAILWAY_SERVICE_NAME')
+    is_render = os.getenv('RENDER') or os.getenv('RENDER_SERVICE_NAME')
+    is_replit = os.getenv('REPLIT_DB_URL')
+    
+    if is_railway or is_render or is_replit:
         # Cloud deployment - use async main
+        env_name = "Railway" if is_railway else "Render" if is_render else "Replit"
+        LOGGER(__name__).info(f"☁️ Detected {env_name} environment - using async startup")
         try:
             asyncio.run(main())
         except Exception as e:
-            LOGGER(__name__).error(f"Cloud deployment error: {e}")
+            LOGGER(__name__).error(f"❌ Cloud deployment error: {e}")
+            import traceback
+            LOGGER(__name__).error(traceback.format_exc())
             sys.exit(1)
     else:
         # Local deployment - use original sync method
