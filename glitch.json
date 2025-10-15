@@ -1,0 +1,16 @@
+{
+  "install": "pip install -r requirements.txt",
+  "start": "python cloud_simple.py",
+  "watch": {
+    "ignore": [
+      "\\.pyc$",
+      "^venv/",
+      "^\\.env$",
+      "^logs\\.txt$"
+    ],
+    "throttle": 1000
+  },
+  "env": {
+    "PYTHONUNBUFFERED": "1"
+  }
+}

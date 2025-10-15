@@ -117,6 +117,25 @@ git push -u origin main
 - `config.env.template` - Configuration template
 - `.gitignore` - Git ignore rules (protects sensitive data)
 
+## ☁️ Cloud Deployment (100% Free)
+
+Deploy your bot to the cloud for 24/7 operation - completely free!
+
+### Quick Deploy Options:
+- **[QUICK_DEPLOY.md](QUICK_DEPLOY.md)** - Fast deployment guide (5-15 minutes)
+- **[FREE_DEPLOYMENT_ALTERNATIVES.md](FREE_DEPLOYMENT_ALTERNATIVES.md)** - Comprehensive guide with 8+ platforms
+- **[DEPLOYMENT.md](DEPLOYMENT.md)** - General deployment information
+
+### Recommended Platforms:
+1. **Koyeb** - Easiest, no credit card, never sleeps (5 min setup)
+2. **Fly.io** - Production-ready, 3 free VMs (7 min setup)
+3. **Glitch** - Fastest, code in browser (2 min setup)
+4. **Oracle Cloud** - Most powerful, 1GB RAM (15 min setup)
+
+**All options are 100% free with 24/7 uptime!**
+
+---
+
 ## ⚠️ Important Notes
 
 - This bot requires your personal Telegram account session
@@ -124,6 +143,7 @@ git push -u origin main
 - The bot works by using your account to access private channels
 - Session strings may need to be regenerated periodically
 - **Never commit `config.env` or `*.session` files to Git**
+- **Railway is no longer free** (removed free tier in 2024)
 
 ---
 
