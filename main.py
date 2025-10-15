@@ -13,7 +13,7 @@ from aiohttp import web
 
 from pyleaves import Leaves
 from pyrogram.enums import ParseMode
-from pyrogram import Client, filters
+from pyrogram import Client, filters, idle
 from pyrogram.errors import PeerIdInvalid, BadRequest
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 
@@ -919,8 +919,8 @@ async def main():
             LOGGER(__name__).info("✅ Bot client started successfully")
             LOGGER(__name__).info("🚀 Da Vault Bot is now running!")
             
-            # Keep running indefinitely
-            await asyncio.Event().wait()
+            # Keep bot running and polling for updates
+            await idle()
             
         except Exception as e:
             LOGGER(__name__).error(f"❌ Bot runtime error: {e}")
