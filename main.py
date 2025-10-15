@@ -82,9 +82,10 @@ async def start_web_server():
     
     runner = web.AppRunner(app)
     await runner.setup()
-    site = web.TCPSite(runner, '0.0.0.0', 8000)
+    port = int(os.getenv('PORT', 8000))
+    site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
-    LOGGER(__name__).info("Health check server started on port 8000")
+    LOGGER(__name__).info(f"Health check server started on port {port}")
 
 
 @bot.on_message(filters.command("start") & filters.private)
