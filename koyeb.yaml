@@ -1,0 +1,45 @@
+# Koyeb deployment configuration for Da Vault Bot
+# https://www.koyeb.com/docs/build-and-deploy/build-from-git
+
+name: da-vault-bot
+regions:
+  - was  # Washington, D.C.
+
+services:
+  - name: da-vault-bot
+    type: web
+    instance_type: nano  # Free tier
+    ports:
+      - port: 8000
+        protocol: http
+    routes:
+      - path: /
+        port: 8000
+    
+    # Environment variables (set in Koyeb dashboard)
+    env:
+      - name: PORT
+        value: "8000"
+    
+    # Build configuration
+    build:
+      type: buildpack
+      builder: heroku/buildpacks:20
+    
+    # Deployment configuration
+    deployment:
+      replicas: 1
+      health_check:
+        http:
+          path: /health
+          port: 8000
+        grace_period: 30
+        interval: 10
+        timeout: 5
+        restart_limit: 3
+    
+    # Auto-deploy on git push
+    autoscaling:
+      enabled: false
+      min_replicas: 1
+      max_replicas: 1

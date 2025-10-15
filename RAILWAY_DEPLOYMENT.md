@@ -1,16 +1,31 @@
 # 🚀 Da Vault Bot - Railway Deployment Guide
 
+## ⚠️ **IMPORTANT NOTICE (2025)**
+
+**Railway is NO LONGER FREE!** They removed the $5 monthly credit in 2024.
+
+**For FREE deployment alternatives, see:**
+- **[FREE_DEPLOYMENT_ALTERNATIVES.md](FREE_DEPLOYMENT_ALTERNATIVES.md)** - Comprehensive guide
+- **Recommended:** Koyeb, Fly.io, or Oracle Cloud (all 100% free)
+
+---
+
+## 🚫 **Legacy Guide (Paid Service)**
+
+This guide is kept for reference only. Railway now requires payment.
+
 Deploy your Da Vault bot to Railway for 24/7 operation with maximum control and reliability!
 
-## 🌟 **Why Railway?**
+## 🌟 **Why Railway? (NOW PAID)**
 
-- ✅ **$5 credit monthly** (enough for your bot)
+- ❌ **No free tier** (removed in 2024)
 - ✅ **24/7 uptime** guaranteed, never sleeps
 - ✅ **Super fast global CDN** speeds
 - ✅ **Full control** over deployment
 - ✅ **Real-time logs** and monitoring
 - ✅ **Auto-restart** on failure
 - ✅ **Easy environment management**
+- 💰 **Cost:** ~$5-10/month
 
 ---
 
