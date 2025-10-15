@@ -57,6 +57,39 @@ A powerful Telegram bot that can download media from private channels even when 
 3. Forward any message from a private channel to the bot
 4. The bot will download the media even if downloads are disabled
 
+## ☁️ Cloud Deployment (Recommended)
+
+### 🚀 Railway (Best for Bots)
+
+**Railway is the preferred platform for deploying this bot 24/7:**
+
+✅ **Why Railway?**
+- Never sleeps (unlike Render free tier which sleeps after 15 min inactivity)
+- $5 trial credit (enough for small bots)
+- Perfect for background processes and bots
+- Built-in health checks
+- Easy environment variable management
+- Real-time logs and monitoring
+
+📚 **[See Full Railway Deployment Guide](RAILWAY_DEPLOYMENT.md)**
+
+**Quick Deploy to Railway:**
+1. Create account at [Railway.app](https://railway.app)
+2. Click "New Project" → "Deploy from GitHub repo"
+3. Select this repository
+4. Add environment variables in Variables tab:
+   - `API_ID`
+   - `API_HASH`
+   - `BOT_TOKEN`
+   - `SESSION_STRING`
+5. Deploy! Your bot will be running 24/7
+
+### 🔵 Render (Not Recommended for Bots)
+
+⚠️ **Note:** Render's free tier **sleeps after 15 minutes of inactivity**, making it unsuitable for Telegram bots that need to stay online 24/7. Use Railway instead.
+
+If you still want to use Render, see [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md)
+
 ## 🔧 Features
 
 - ✅ Bypasses private channel download restrictions

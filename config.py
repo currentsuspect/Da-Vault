@@ -11,11 +11,13 @@ def validate_config():
     """Validate configuration with comprehensive error handling"""
     errors = []
     
-    # Load environment file
-    try:
-        load_dotenv("config.env")
-    except Exception as e:
-        errors.append(f"Failed to load config.env: {e}")
+    # Load environment file (only if it exists - for local dev)
+    # Railway and other cloud platforms use environment variables directly
+    if os.path.exists("config.env"):
+        try:
+            load_dotenv("config.env")
+        except Exception as e:
+            errors.append(f"Failed to load config.env: {e}")
     
     # Validate API_ID
     api_id = getenv("API_ID")
@@ -54,8 +56,10 @@ def validate_config():
     elif len(session_string) < 100:
         errors.append("SESSION_STRING appears to be invalid (too short)")
     
-    # Check if config file exists
-    if not os.path.exists("config.env"):
+    # Check if config file exists (only for local deployment)
+    # Skip this check if we're in a cloud environment (Railway, Render, etc.)
+    is_cloud = os.getenv('RAILWAY_ENVIRONMENT') or os.getenv('RENDER') or os.getenv('REPLIT_DB_URL')
+    if not is_cloud and not os.path.exists("config.env"):
         errors.append("config.env file not found. Please copy config.env.template to config.env")
     
     return errors
@@ -65,11 +69,20 @@ def load_config():
     errors = validate_config()
     
     if errors:
+        # Check if we're in a cloud environment
+        is_cloud = os.getenv('RAILWAY_ENVIRONMENT') or os.getenv('RENDER') or os.getenv('REPLIT_DB_URL')
+        
         print("❌ Configuration Errors:")
         for error in errors:
             print(f"   • {error}")
         print("\n💡 Please fix these issues and try again.")
-        print("📋 See config.env.template for reference.")
+        
+        if is_cloud:
+            print("☁️ Running in cloud environment - set these variables in your platform's dashboard:")
+            print("   • Railway: Settings → Variables tab")
+            print("   • Render: Environment → Environment Variables")
+        else:
+            print("📋 For local setup, see config.env.template for reference.")
         sys.exit(1)
     
     return {
